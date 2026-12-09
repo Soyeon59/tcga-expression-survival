@@ -1,90 +1,68 @@
 # tcga-expression-survival
 
-**Does high expression of a gene go with better or worse patient survival?**
-This package answers that for TCGA tumour cohorts. It splits patients into high- and low-expression groups, compares their overall survival with Kaplan–Meier curves and the log-rank test, and calls the direction of the effect.
+Survival analysis of TCGA patients split by gene expression (top 25% vs bottom 25%).
 
-I used this analysis in a pancreatic cancer (PDAC) project to screen candidate target genes for prognostic value. This repository is a clean Python reimplementation of that MATLAB workflow, with tests and a fully public example.
+I originally did this in MATLAB to check the prognostic value of candidate target genes in a pancreatic cancer (PDAC) project. This is a Python version of that workflow, with an example on public TCGA-PAAD data.
 
-![Kaplan-Meier curves for 11 genes in TCGA-PAAD](results/TCGA-PAAD_km_grid.png)
+![TCGA-PAAD KM curves](results/TCGA-PAAD_km_grid.png)
 
-## Method
+## What it does
 
 For each gene:
 
-1. **Preprocess** (whole cohort): keep genes with FPKM > 1 in more than half of the tumours, take log2(FPKM + 1), and quantile-normalize across samples (zeros are treated as missing during normalization).
-2. **Group** patients into the top 25% and bottom 25% by expression. Percentiles use the midpoint rule, as in MATLAB `prctile`.
-3. **Filter** genes with too little spread: the test runs only if the median log2 expression differs between groups by more than 0.58 (1.5-fold).
-4. **Test** overall survival, truncated at 5 years, with the log-rank test.
-5. **Call the direction** for genes with p < 0.05. Compare the days until survival drops below 50% in each group. If tied, compare at 75%, then 85%.
-   - **+1 (favourable):** the high-expression group survives longer.
-   - **−1 (unfavourable):** the high-expression group survives shorter.
-6. **Risk score** = signed −log10(p). It is positive when high expression goes with worse survival, which makes it easy to rank candidates.
+1. Keep genes with FPKM > 1 in more than half of the tumors, log2(FPKM+1), quantile normalization
+2. Split patients into top / bottom 25% by expression
+3. Test only if the median expression differs by > 0.58 (log2, 1.5-fold)
+4. Log-rank test on overall survival (cut at 5 years)
+5. If p < 0.05, decide the direction (`corr_dir`) from the day survival drops below 50% in each group (if tied, 75% and then 85%)
+   - +1: high expression → longer survival
+   - −1: high expression → shorter survival
+6. `risk_score` = signed −log10(p), positive when high expression goes with worse survival
 
-## Example: TCGA pancreatic adenocarcinoma
+## TCGA-PAAD example
 
-`scripts/run_tcga_example.py` downloads TCGA-PAAD from the [UCSC Xena GDC hub](https://gdc.xenahubs.net). The cohort has 178 primary tumours, 12,973 expressed genes and 91 deaths within 5 years. The script then tests genes with known roles in PDAC.
+178 primary tumors, 91 deaths within 5 years (UCSC Xena GDC hub).
 
-| Gene | Role | log-rank p | High expression | Risk score |
-|---|---|---:|---|---:|
-| MET | invasion | 9.7e-07 | worse survival | 6.01 |
-| CDK1 | proliferation | 1.5e-04 | worse survival | 3.84 |
-| LAMC2 | invasion | 1.8e-04 | worse survival | 3.74 |
-| S100A2 | basal-like marker | 1.7e-03 | worse survival | 2.77 |
-| KRT6A | basal-like marker | 3.1e-03 | worse survival | 2.51 |
-| KRAS | driver | 3.8e-03 | worse survival | 2.42 |
-| MKI67 | proliferation | 5.8e-03 | worse survival | 2.23 |
-| SMAD4 | tumour suppressor | 0.047 | better survival | −1.33 |
-| TP53 | tumour suppressor | 0.15 | n.s. | 0 |
-| CDKN2A | tumour suppressor | 0.70 | n.s. | 0 |
-| GATA6 | classical-subtype marker | 0.96 | n.s. | 0 |
-| KRT81 | basal-like marker | — | below expression filter | — |
+```
+  gene   p_value  corr_dir  risk_score
+   MET   9.7e-07      -1        6.01
+  CDK1   1.5e-04      -1        3.84
+ LAMC2   1.8e-04      -1        3.74
+S100A2   1.7e-03      -1        2.77
+ KRT6A   3.1e-03      -1        2.51
+  KRAS   3.8e-03      -1        2.42
+ MKI67   5.8e-03      -1        2.23
+ SMAD4   0.047         1       -1.33
+  TP53   0.15          0        0
+CDKN2A   0.70          0        0
+ GATA6   0.96          0        0
+ KRT81   not expressed
+```
 
-Basal-like, invasion and proliferation genes are associated with shorter survival, which is consistent with the more aggressive basal-like PDAC subtype. Full table: [`results/TCGA-PAAD_survival_screen.csv`](results/TCGA-PAAD_survival_screen.csv).
-
-These are single-gene, unadjusted comparisons on one cohort. They are meant for screening and prioritization, not as independent prognostic claims.
+Basal-like (KRT6A, S100A2), invasion (MET, LAMC2) and proliferation (MKI67, CDK1) genes go with shorter survival, which fits the more aggressive basal-like subtype of PDAC. These are single-gene, unadjusted tests, so I use them for screening, not as prognostic claims.
 
 ## Usage
 
-```bash
+```
 pip install -e ".[test]"
-python scripts/run_tcga_example.py                         # TCGA-PAAD, default genes
+python scripts/run_tcga_example.py
 python scripts/run_tcga_example.py --project TCGA-LIHC --genes AFP GPC3 MKI67
 ```
 
-As a library:
-
 ```python
-from expression_survival import preprocess_expression, screen_genes
-from expression_survival.data import download, load_cohort
+from expression_survival import preprocess, survival_screen
+from expression_survival.data import download, load_tcga
 
-fpkm, survival = load_cohort(download("TCGA-PAAD", Path("data")))
-expression = preprocess_expression(fpkm)
-results = screen_genes(expression, survival, ["MET", "CDK1"], percent=25, min_log2_diff=0.58)
+fpkm, survival = load_tcga(download("TCGA-PAAD", "data"))
+result = survival_screen(preprocess(fpkm), survival, ["MET", "CDK1"], prc=25, fold=0.58)
 ```
 
-`screen_genes` takes any genes × samples expression table and a survival table with `time` and `event` columns, so it also works on non-TCGA cohorts.
+`survival_screen` works with any genes x samples table and a survival table with `time`, `event` columns.
 
-## Validation
+## Notes
 
-- **Unit tests** (`pytest`, run on every push via GitHub Actions) check the Kaplan–Meier estimator on hand-computed examples, the log-rank test against [lifelines](https://lifelines.readthedocs.io), percentile grouping against MATLAB `prctile`, the direction rule, quantile normalization and the end-to-end screen.
-- **Against the original MATLAB pipeline** (synthetic cohort, 40 genes):
-  - Quantile normalization matches MATLAB `quantilenorm` to within 1e-14.
-  - Group assignment and the days-to-50/75/85%-survival values used for the direction call are identical.
-- **Log-rank p-values differ by design.** The original pipeline used a third-party MATLAB log-rank routine with a Yates continuity correction and its own at-risk bookkeeping. Its p-values differ from the textbook log-rank test on the same data. This package uses the standard test (identical to lifelines). `continuity_correction=True` adds the Yates correction.
-
-## Project layout
-
-```
-src/expression_survival/
-    preprocess.py   expression filter, log transform, quantile normalization
-    survival.py     Kaplan-Meier, log-rank, group split, direction call
-    screen.py       run the test over a gene list
-    data.py         download / load TCGA cohorts from UCSC Xena
-    plot.py         Kaplan-Meier figures
-scripts/run_tcga_example.py
-tests/test_survival.py
-results/            example output on TCGA-PAAD
-```
+- Tests (`pytest`) check KM, log-rank (against lifelines), percentile split (same as MATLAB `prctile`), the direction rule and quantile normalization (same as MATLAB `quantilenorm`).
+- I compared this with my original MATLAB code on simulated data. Grouping, quantile normalization and the days used for `corr_dir` are identical. Log-rank p-values are not: the MATLAB version used a File Exchange log-rank function with a Yates correction, and its p-values differ from the standard test. Here I use the standard log-rank test. `yates=True` adds the correction.
 
 ## License
 

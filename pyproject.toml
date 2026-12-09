@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Expression-stratified Kaplan-Meier and log-rank survival analysis for TCGA cohorts"
 readme = "README.md"
 authors = [{ name = "Soyeon Chun" }]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = ["numpy", "pandas", "scipy", "matplotlib"]
 
 [project.optional-dependencies]

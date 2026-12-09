@@ -1,4 +1,4 @@
-gene,status,p_value,n_top,n_bottom,median_log2_diff,direction,risk_score,days_to_50pct_top,days_to_50pct_bottom,days_to_75pct_top,days_to_75pct_bottom,days_to_85pct_top,days_to_85pct_bottom
+gene,status,p_value,n_top,n_bottom,median_log2_diff,corr_dir,risk_score,days_50pct_top,days_50pct_bottom,days_75pct_top,days_75pct_bottom,days_85pct_top,days_85pct_bottom
 KRAS,tested,0.003833506836130825,44,44,0.9426963567236313,-1.0,2.41640375794805,518.0,1059.0,277.0,568.0,144.0,498.0
 TP53,tested,0.14931565610314482,44,44,1.2563604115984628,0.0,0.0,498.0,691.0,308.0,393.0,219.0,267.0
 SMAD4,tested,0.047131645581099106,44,44,1.0586814434086347,1.0,-1.326687396770927,1502.0,532.0,467.0,278.0,366.0,233.0
