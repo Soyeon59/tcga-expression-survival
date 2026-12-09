@@ -88,4 +88,4 @@ results/            example output on TCGA-PAAD
 
 ## License
 
-MIT
+Copyright (c) 2026 Soyeon Chun. All rights reserved.
